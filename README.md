@@ -7,7 +7,7 @@ API autotests
 - Создание сущности: POST /api/create
 - Удаление сущности: DELETE /api/delete/{id}
 - Получение сущности: GET /api/get/{id}
-- Получение всех сущностей: POST /api/getAll
+- Получение всех сущностей: POST /api/getAll`
 - Обновление сущности: PATCH /api/patch/{id}
   
   
