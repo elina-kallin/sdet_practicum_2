@@ -3,9 +3,14 @@ import requests
 
 
 class APIClient:
-    def __init__(self, base_url, session):
+
+    def __init__(
+        self,
+        base_url,
+        session: Optional[requests.Session] = None,
+    ):
         self.base_url = base_url.rstrip("/")
-        self.session = requests.Session()
+        self.session = session or requests.Session()
         self.session.headers.update({"Content-Type": "application/json"})
 
     def _ready_url(self, endpoint):
@@ -17,7 +22,10 @@ class APIClient:
             response.status_code == 200
         ), f"Создание сущности провалено: {response.status_code} {response.text}"
         entity_id = response.text.strip().strip('"')
-        return entity_id
+        try:
+            return int(entity_id)
+        except ValueError:
+            return entity_id
 
     def get(self, entity_id):
         response = self.session.get(self._ready_url(f"get/{entity_id}"))
@@ -26,7 +34,8 @@ class APIClient:
         ), f"Получение сущности по ID провалено: {response.status_code} {response.text}"
         return response.json()
 
-    def get_all(self, params):
+    def get_all(self, page: int = 1, per_page: int = 100):
+        params = {"page": page, "perPage": per_page}
         response = self.session.get(self._ready_url("getAll/"), params=params)
         assert (
             response.status_code == 200
@@ -40,6 +49,8 @@ class APIClient:
         assert (
             response.status_code == 204
         ), f"Обновсление сущности: {response.status_code} {response.text}"
+        if response.status_code == 204 or not response.text:
+            return None
         return response.json()
 
     def delete(self, entity_id):
@@ -47,4 +58,6 @@ class APIClient:
         assert (
             response.status_code == 204
         ), f"Удавление сущности провалено: {response.status_code} {response.text}"
+        if response.status_code == 204 or not response.text:
+            return None
         return response.json()
