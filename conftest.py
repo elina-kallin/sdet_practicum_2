@@ -1,13 +1,17 @@
 import os
 import pytest
 import requests
+from dotenv import load_dotenv
 
-BASE_URL = "http://localhost:8080"
+load_dotenv()
 
 
 @pytest.fixture(scope="session")
 def base_url():
-    return os.getenv("BASE_URL", BASE_URL).rstrip("/")
+    url = os.getenv("BASE_URL")
+    if not url:
+        pytest.fail("BASE_URL does not exists in .env")
+    return url.rstrip("/")
 
 
 @pytest.fixture(scope="session")
