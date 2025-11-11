@@ -1,6 +1,8 @@
 from typing import Any, Dict, Optional
 import requests
 
+from models.entity_dto import EntityResponse
+
 
 class APIClient:
 
@@ -21,18 +23,20 @@ class APIClient:
         assert (
             response.status_code == 200
         ), f"Создание сущности провалено: {response.status_code} {response.text}"
+
         entity_id = response.text.strip().strip('"')
         try:
             return int(entity_id)
         except ValueError:
             return entity_id
 
-    def get(self, entity_id):
+    def get(self, entity_id, status=200):
         response = self.session.get(self._ready_url(f"get/{entity_id}"))
         assert (
-            response.status_code == 200
+            response.status_code == status
         ), f"Получение сущности по ID провалено: {response.status_code} {response.text}"
-        return response.json()
+        data = response.json()
+        return EntityResponse.model_validate(data)
 
     def get_all(self, page: int = 1, per_page: int = 100):
         params = {"page": page, "perPage": per_page}
@@ -40,7 +44,9 @@ class APIClient:
         assert (
             response.status_code == 200
         ), f"Получение всех сущностей провалено: {response.status_code} {response.text}"
-        return response.json()
+        data = response.json()
+        entities = [EntityResponse.model_validate(entity) for entity in data["entity"]]
+        return {"entity": entities}
 
     def patch(self, entity_id, new_entity: dict):
         response = self.session.patch(
@@ -48,16 +54,13 @@ class APIClient:
         )
         assert (
             response.status_code == 204
-        ), f"Обновсление сущности: {response.status_code} {response.text}"
+        ), f"Обновление сущности провалено: {response.status_code} {response.text}"
         if response.status_code == 204 or not response.text:
             return None
-        return response.json()
+        return EntityResponse.model_validate(response.json())
 
-    def delete(self, entity_id):
+    def delete(self, entity_id, status=204):
         response = self.session.delete(self._ready_url(f"delete/{entity_id}"))
         assert (
-            response.status_code == 204
-        ), f"Удавление сущности провалено: {response.status_code} {response.text}"
-        if response.status_code == 204 or not response.text:
-            return None
-        return response.json()
+            response.status_code == status
+        ), f"Удаление сущности провалено: {response.status_code} {response.text}"

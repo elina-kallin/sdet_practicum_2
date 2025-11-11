@@ -4,7 +4,7 @@ import requests
 from dotenv import load_dotenv
 
 from models.entity_dto import AdditionRequest, EntityRequest
-from utils.api_client import APIClient
+from api.api_client import APIClient
 
 load_dotenv()
 
@@ -73,27 +73,3 @@ def many_entities(api_client, request):
                 api_client.delete(eid)
             except Exception:
                 pass
-
-
-@pytest.fixture
-def created_entity(session, base_url):
-    created_ids = []
-
-    def _create(payload: dict):
-        resp = session.post(f"{base_url}/api/create", json=payload)
-        assert resp.status_code == 200, f"Create failed: {resp.status_code} {resp.text}"
-        new_id = resp.text.strip().strip('"')
-        try:
-            new_id_int = int(new_id)
-        except Exception:
-            new_id_int = new_id
-        created_ids.append(new_id_int)
-        return new_id_int
-
-    yield _create
-
-    for eid in created_ids:
-        try:
-            session.delete(f"{base_url}/api/delete/{eid}")
-        except Exception:
-            pass

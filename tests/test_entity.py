@@ -11,25 +11,47 @@ from models.entity_dto import (
 @allure.story("Создание сущности")
 @allure.title("Проверка успешного создания новой сущности")
 @allure.description(
-    "Создаю сущность и проверяю, что вернулся статус 200 и айдишник созданной сущности не пустой"
+    "Создаю сущность и проверяю, что вернулся статус 200, так же проверяю соответствие значений полей"
 )
-def test_create_entity_positive(entity):
+def test_create_entity_positive(api_client):
     with allure.step("Проверяем, что созданная сущность имеет айдишник"):
-        assert entity is not None
+        entity = EntityRequest(
+            addition=AdditionRequest(
+                additional_info="поменяли инфо", additional_number=0
+            ),
+            title="Обновилось",
+            verified=True,
+            important_numbers=[1, 1, 1, 1],
+        ).model_dump(exclude_none=True)
+        entity_id = api_client.create(entity)
+        assert entity_id is not None
+
+        with allure.step("Получаем созданную сущность и сверяем поля"):
+            created = api_client.get(entity_id)
+            assert created.id == entity_id
+            assert created.title == entity["title"]
+            assert created.verified == entity["verified"]
+
+            assert (
+                created.addition.additional_info
+                == entity["addition"]["additional_info"]
+            )
+            assert (
+                created.addition.additional_number
+                == entity["addition"]["additional_number"]
+            )
+
+            assert created.important_numbers == entity["important_numbers"]
 
 
 @allure.feature("Entity API")
 @allure.story("Получение сущности по ID")
 @allure.title("GET /api/get/{id} — успешное получение сущности")
-@allure.description(
-    "Создаю сущность, получаю ее и проверяю, что id олученной сущности равен id созданной сущности"
-)
+@allure.description("проверяю, что id олученной сущности равен id созданной сущности")
 def test_get_entity_by_id_positive(entity, api_client):
     with allure.step("Создаём тестовую сущность"):
-        entity_id = entity
-        entity = api_client.get(entity_id)
-        entity_model = EntityResponse.model_validate(entity)
-        assert entity_model.id == entity_id
+        get_entity = api_client.get(entity)
+        assert get_entity.id == entity
 
 
 @allure.feature("Entity API")
@@ -41,14 +63,13 @@ def test_get_entity_by_id_positive(entity, api_client):
 )
 def test_get_all_entities_positive(many_entities, api_client):
     with allure.step("Создаём несколько сущностей"):
-        entity_ids = set(many_entities)
         entities = api_client.get_all()
-        assert isinstance(entities, dict)
-        assert "entity" in entities
         all_entities = entities["entity"]
-        response_ids = {EntityResponse.model_validate(ent).id for ent in all_entities}
+        response_ids = [entity.id for entity in all_entities]
 
-        assert entity_ids.issubset(response_ids)
+        assert all(
+            eid in response_ids for eid in many_entities
+        ), f"Не все id из {many_entities} найдены в ответе API {response_ids}"
 
 
 @allure.feature("Entity API")
@@ -62,26 +83,17 @@ def test_patch_entity_positive(api_client, entity):
         verified=True,
         important_numbers=[1, 1, 1, 1],
     ).model_dump(exclude_none=True)
-    patch_data = {"title": "Обновилось", "verified": True}
+
     api_client.patch(entity_id, new_entity)
 
-    data = api_client.get(entity_id)
-    entity_obj = EntityResponse.model_validate(data)
-    assert entity_obj.title == "Обновилось"
-    assert entity_obj.verified is True
+    entity_obj = api_client.get(entity_id)
+    assert entity_obj.title == new_entity["title"]
+    assert entity_obj.verified == new_entity["verified"]
 
 
 @allure.feature("Entity API")
 @allure.story("Удаление сущности")
 @allure.title("DELETE /api/delete/{id} — успешное удаление сущности")
 def test_delete_entity_positive(entity, api_client):
-    entity_id = entity
-    api_client.delete(entity_id)
-
-    try:
-        data = api_client.get(entity_id)
-        pytest.fail(
-            f"Сущность {data} с айдишником {entity_id} все еще существует в данном контексте"
-        )
-    except Exception:
-        pass
+    api_client.delete(entity)
+    api_client.get(entity, 500)
